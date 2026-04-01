@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>urlshortener | Shorten any link instantly</title>
+  <link rel="stylesheet" href="/webjars/bootstrap/5.3.3/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+
+<!-- ===== Navbar ===== -->
+<nav class="navbar navbar-expand-md fixed-top">
+  <div class="container">
+    <a class="navbar-brand" href="/">url<span>shortener</span></a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
+            data-bs-target="#navbarNav" aria-label="Toggle navigation">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarNav">
+      <ul class="navbar-nav ms-auto" id="nav-links-right"></ul>
+    </div>
+  </div>
+</nav>
+
+<!-- ===== Main ===== -->
+<div class="page-wrapper">
+  <div class="container" style="max-width:860px;">
+
+    <!-- Flash messages -->
+    <div id="alerts"></div>
+
+    <!-- Hero -->
+    <div class="hero">
+      <h1 class="hero-title">Shorten any link, instantly</h1>
+      <p class="hero-sub">Paste a long URL below and get a clean, shareable short link in seconds.</p>
+    </div>
+
+    <!-- Create URL card -->
+    <div class="card mb-4">
+      <div class="card-header">
+        <h5>Create a Short URL</h5>
+      </div>
+      <div class="card-body">
+        <div id="form-error" class="alert alert-danger d-none"></div>
+        <div id="result-box" class="result-box d-none mb-3">
+          <div>
+            <div style="font-size:0.75rem;font-weight:600;color:var(--text-muted);margin-bottom:2px;">Your short URL</div>
+            <a id="result-link" class="result-url" href="#" target="_blank"></a>
+          </div>
+          <button class="btn-copy" onclick="copyToClipboard(document.getElementById('result-link').href, this)">Copy</button>
+        </div>
+
+        <!-- Login nudge: shown after a guest successfully shortens a URL -->
+        <div id="login-nudge" class="d-none alert mb-3"
+             style="background:rgba(99,102,241,0.08);border:1px solid rgba(99,102,241,0.25);border-radius:8px;font-size:0.85rem;color:var(--text-muted);">
+          🔗 Your link is live!
+          <a href="/login" style="color:var(--brand-primary);font-weight:600;">Log in</a>
+          or
+          <a href="/register" style="color:var(--brand-primary);font-weight:600;">create a free account</a>
+          to track clicks, set expiry, and manage all your links.
+        </div>
+
+        <form id="shorten-form" novalidate>
+          <div class="mb-3">
+            <label for="originalUrl" class="form-label">Long URL</label>
+            <input type="url" class="form-control" id="originalUrl"
+                   placeholder="https://example.com/your-very-long-link"
+                   required autocomplete="off">
+            <div class="field-error d-none" id="err-originalUrl"></div>
+          </div>
+
+          <!-- Authenticated extras — shown only when logged in -->
+          <div id="auth-extras" class="d-none">
+            <div class="row g-3 mb-3">
+              <div class="col-sm-6">
+                <label for="expirationInDays" class="form-label">Expires in (days)</label>
+                <input type="number" class="form-control" id="expirationInDays"
+                       min="1" max="365" placeholder="Leave blank = never">
+                <div class="form-text">Optional — 1 to 365 days</div>
+              </div>
+              <div class="col-sm-6 d-flex align-items-end pb-1">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" id="isPrivate">
+                  <label class="form-check-label" for="isPrivate" style="font-size:0.875rem;">
+                    Private link <span class="text-muted">(only you can access)</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary" id="submit-btn">
+            <span id="submit-text">Shorten URL</span>
+            <span id="submit-spinner" class="spinner-border spinner-border-sm d-none ms-1"></span>
+          </button>
+        </form>
+
+        <!-- Guest notice: shown only to non-authenticated visitors -->
+        <p id="guest-notice" class="d-none mt-3 mb-0"
+           style="font-size:0.8rem;color:var(--text-muted);">
+          ℹ️ Guest links expire in <strong>25 days</strong> and are always public.
+          <a href="/register" style="color:var(--brand-primary);font-weight:600;">Sign up</a>
+          for permanent, private links.
+        </p>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ===== My URLs shortcut (logged-in only) ===== -->
+<div id="my-urls-shortcut" class="d-none" style="padding-bottom:2.5rem;">
+  <div class="container" style="max-width:860px;">
+    <a href="/my-urls" class="my-urls-card">
+      <div class="my-urls-card-left">
+        <div class="my-urls-card-icon">
+          <!-- link chain icon -->
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/>
+            <path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/>
+          </svg>
+        </div>
+        <div>
+          <div class="my-urls-card-title">My URLs</div>
+          <div class="my-urls-card-sub">View, copy and manage all your shortened links</div>
+        </div>
+      </div>
+      <div class="my-urls-card-arrow">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 18l6-6-6-6"/>
+        </svg>
+      </div>
+    </a>
+  </div>
+</div>
+
+<!-- ===== Footer ===== -->
+<footer>
+  <p class="mb-0">urlshortener. built with Spring Boot</p>
+</footer>
+
+<script src="/webjars/bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
+<script src="/js/common.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  let currentUser = null;
+
+  // ---- Init ----
+  document.addEventListener('DOMContentLoaded', async () => {
+    showFlashMessages();
+    currentUser = await initNavbar();
+
+    // Show auth-only form fields if logged in; guest notice if not
+    if (currentUser && currentUser.authenticated) {
+      document.getElementById('auth-extras').classList.remove('d-none');
+      document.getElementById('my-urls-shortcut').classList.remove('d-none');
+    } else {
+      document.getElementById('guest-notice').classList.remove('d-none');
+    }
+  });
+
+  // ---- Form submission ----
+  document.getElementById('shorten-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    clearErrors();
+
+    const originalUrl = document.getElementById('originalUrl').value.trim();
+    if (!originalUrl) {
+      showFieldError('originalUrl', 'Please enter a URL');
+      return;
+    }
+
+    const payload = { originalUrl };
+    if (currentUser && currentUser.authenticated) {
+      const expiry = document.getElementById('expirationInDays').value;
+      if (expiry) payload.expirationInDays = parseInt(expiry);
+      payload.isPrivate = document.getElementById('isPrivate').checked;
+    }
+
+    setSubmitting(true);
+
+    try {
+      const res = await apiFetch('/api/urls', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+
+      if (res.ok) {
+        showResult(data.shortUrl);
+        document.getElementById('shorten-form').reset();
+      } else if (data.errors) {
+        Object.entries(data.errors).forEach(([field, msg]) => showFieldError(field, msg));
+      } else {
+        showFormError(data.message || 'Failed to shorten URL. Please try again.');
+      }
+    } catch (err) {
+      showFormError('Network error. Please check your connection.');
+    } finally {
+      setSubmitting(false);
+    }
+  });
+
+  function showResult(shortUrl) {
+    const box = document.getElementById('result-box');
+    const link = document.getElementById('result-link');
+    link.href = shortUrl;
+    link.textContent = shortUrl;
+    box.classList.remove('d-none');
+
+    // Show login nudge only for guests — logged-in users already have tracking
+    const nudge = document.getElementById('login-nudge');
+    if (!currentUser || !currentUser.authenticated) {
+      nudge.classList.remove('d-none');
+    }
+
+    box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function clearErrors() {
+    document.getElementById('form-error').classList.add('d-none');
+    document.querySelectorAll('.field-error').forEach(el => {
+      el.classList.add('d-none');
+      el.textContent = '';
+    });
+    document.querySelectorAll('.form-control').forEach(el => el.classList.remove('is-invalid'));
+  }
+
+  function showFieldError(field, msg) {
+    const errEl = document.getElementById(`err-${field}`);
+    const input = document.getElementById(field);
+    if (errEl) { errEl.textContent = msg; errEl.classList.remove('d-none'); }
+    if (input) input.classList.add('is-invalid');
+  }
+
+  function showFormError(msg) {
+    const el = document.getElementById('form-error');
+    el.textContent = msg;
+    el.classList.remove('d-none');
+  }
+
+  function setSubmitting(on) {
+    document.getElementById('submit-btn').disabled = on;
+    document.getElementById('submit-text').textContent = on ? 'Shortening…' : 'Shorten URL';
+    document.getElementById('submit-spinner').classList.toggle('d-none', !on);
+  }
+})();
+</script>
+</body>
+</html>

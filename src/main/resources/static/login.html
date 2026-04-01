@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login | urlshortener</title>
+  <link rel="stylesheet" href="/webjars/bootstrap/5.3.3/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+
+<!-- ===== Navbar ===== -->
+<nav class="navbar navbar-expand-md fixed-top">
+  <div class="container">
+    <a class="navbar-brand" href="/">url<span>shortener</span></a>
+    <div class="collapse navbar-collapse" id="navbarNav">
+      <ul class="navbar-nav ms-auto" id="nav-links-right"></ul>
+    </div>
+  </div>
+</nav>
+
+<!-- ===== Auth Form ===== -->
+<div class="auth-wrapper">
+  <div class="auth-card">
+
+    <div class="auth-header">
+      <div class="auth-logo">
+        <!-- Link icon -->
+        <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/>
+          <path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/>
+        </svg>
+      </div>
+      <h1 class="auth-title">Welcome back</h1>
+      <p class="auth-sub">Log in to manage your short URLs</p>
+    </div>
+
+    <!-- Flash messages from URL params and Spring Security redirects -->
+    <div id="alerts"></div>
+
+    <div class="card">
+      <div class="card-body">
+        <form id="login-form" method="POST" action="/login" novalidate>
+
+          <div class="mb-3">
+            <label for="username" class="form-label">Email address</label>
+            <input type="email" class="form-control" id="username" name="username"
+                   required autofocus autocomplete="email"
+                   placeholder="you@example.com">
+          </div>
+
+          <div class="mb-4">
+            <label for="password" class="form-label">Password</label>
+            <input type="password" class="form-control" id="password" name="password"
+                   required autocomplete="current-password" placeholder="Your password">
+          </div>
+
+          <div class="d-grid">
+            <button type="submit" class="btn btn-primary">Log in</button>
+          </div>
+        </form>
+
+        <hr style="margin:1.25rem 0;">
+        <p class="text-center mb-0" style="font-size:0.875rem;">
+          Don't have an account?
+          <a href="/register" style="color:var(--brand-primary);font-weight:600;">Create one</a>
+        </p>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script src="/webjars/bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
+<script src="/js/common.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+  // Show error/logout/success messages from URL params (set by Spring Security)
+  const params = new URLSearchParams(window.location.search);
+  const alertsEl = document.getElementById('alerts');
+  if (params.get('error') !== null) {
+    // If ?error has an actual value it's a custom redirect message from a protected page.
+    // If the value is empty ("?error" or "?error=") it's Spring Security's login-failure signal.
+    const errorMsg = params.get('error');
+    const displayMsg = errorMsg
+      ? escapeHtml(errorMsg)
+      : 'Invalid email or password. Please try again.';
+    alertsEl.innerHTML = `<div class="alert alert-danger alert-dismissible fade show" role="alert">
+      ${displayMsg}
+      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>`;
+  }
+  if (params.get('logout') !== null) {
+    alertsEl.innerHTML = `<div class="alert alert-success alert-dismissible fade show" role="alert">
+      You have been logged out successfully.
+      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>`;
+  }
+  if (params.get('success') !== null) {
+    alertsEl.innerHTML = `<div class="alert alert-success alert-dismissible fade show" role="alert">
+      ${escapeHtml(params.get('success'))}
+      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>`;
+  }
+
+  // initNavbar() calls /api/auth/me internally — reuse its return value to
+  // avoid a second network request.
+  const user = await initNavbar();
+  if (user && user.authenticated) {
+    window.location.replace('/');
+  }
+});
+</script>
+</body>
+</html>

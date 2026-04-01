@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Server Error | urlshortener</title>
+  <link rel="stylesheet" href="/webjars/bootstrap/5.3.3/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+
+<nav class="navbar navbar-expand-md fixed-top">
+  <div class="container">
+    <a class="navbar-brand" href="/">url<span>shortener</span></a>
+    <ul class="navbar-nav ms-auto" id="nav-links-right"></ul>
+  </div>
+</nav>
+
+<div class="error-wrapper">
+  <div class="error-code">500</div>
+  <h1 class="error-title">Something went wrong</h1>
+  <p class="error-message">
+    We ran into an unexpected error on our end. Please try again in a moment.
+    If the problem persists, contact support.
+  </p>
+  <a href="/" class="btn btn-primary">
+    ← Back to Home
+  </a>
+</div>
+
+<footer>
+  <p class="mb-0">urlshortener &mdash; built with Spring Boot &amp; Bootstrap 5</p>
+</footer>
+
+<script src="/webjars/bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
+<script src="/js/common.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => initNavbar());
+</script>
+</body>
+</html>

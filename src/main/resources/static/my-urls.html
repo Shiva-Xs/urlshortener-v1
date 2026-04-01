@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My URLs | urlshortener</title>
+  <link rel="stylesheet" href="/webjars/bootstrap/5.3.3/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+
+<!-- ===== Navbar ===== -->
+<nav class="navbar navbar-expand-md fixed-top">
+  <div class="container">
+    <a class="navbar-brand" href="/">url<span>shortener</span></a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
+            data-bs-target="#navbarNav" aria-label="Toggle navigation">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarNav">
+      <ul class="navbar-nav ms-auto" id="nav-links-right"></ul>
+    </div>
+  </div>
+</nav>
+
+<!-- ===== Main ===== -->
+<div class="page-wrapper">
+  <div class="container" style="max-width:960px;">
+
+    <div id="alerts"></div>
+
+    <div class="mb-4">
+      <h1 class="page-title">My URLs</h1>
+      <p class="page-subtitle">Manage all the short links you've created.</p>
+    </div>
+
+    <!-- Action toolbar -->
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+      <div>
+        <button id="delete-btn" class="btn btn-danger btn-sm" disabled>
+          Delete Selected
+        </button>
+        <span id="selection-count" class="text-muted ms-2" style="font-size:0.85rem;"></span>
+      </div>
+      <a href="/" class="btn btn-primary btn-sm">+ New Short URL</a>
+    </div>
+
+    <!-- Loading / empty / table states -->
+    <div id="table-loading" class="loading-state">
+      <div class="spinner-border" role="status"></div>
+      <p class="mt-2">Loading your URLs…</p>
+    </div>
+
+    <div id="table-empty" class="alert alert-info d-none">
+      You haven't created any short URLs yet.
+      <a href="/" style="color:var(--brand-primary);font-weight:600;">Create your first one →</a>
+    </div>
+
+    <div id="table-wrapper" class="d-none">
+      <div class="table-responsive">
+        <table class="table table-hover mb-0">
+          <thead>
+            <tr>
+              <th style="width:40px;">
+                <input type="checkbox" class="form-check-input" id="select-all"
+                       title="Select all">
+              </th>
+              <th>Short URL</th>
+              <th>Original URL</th>
+              <th>Visibility</th>
+              <th>Clicks</th>
+              <th>Created</th>
+              <th>Expires</th>
+            </tr>
+          </thead>
+          <tbody id="url-tbody"></tbody>
+        </table>
+      </div>
+      <div id="pagination-container"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ===== Footer ===== -->
+<footer>
+  <p class="mb-0">urlshortener. built with Spring Boot</p>
+</footer>
+
+<script src="/webjars/bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
+<script src="/js/common.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  let selectedIds = new Set();
+  let currentPage = 1;
+
+  document.addEventListener('DOMContentLoaded', async () => {
+    showFlashMessages();
+
+    // Auth gate — redirect to login if not authenticated
+    const user = await initNavbar();
+    if (!user || !user.authenticated) {
+      window.location.replace('/login?error=' +
+        encodeURIComponent('Please log in to view your URLs.'));
+      return;
+    }
+
+    await loadMyUrls(1);
+
+    // Delete button
+    document.getElementById('delete-btn').addEventListener('click', async () => {
+      if (selectedIds.size === 0) return;
+      const plural = selectedIds.size > 1 ? 'URLs' : 'URL';
+      if (!confirm(`Delete ${selectedIds.size} selected ${plural}? This cannot be undone.`)) return;
+
+      try {
+        const res = await apiFetch('/api/urls/delete', {
+          method: 'POST',
+          body: JSON.stringify([...selectedIds])
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          selectedIds.clear();
+          updateSelectionUI();
+          await loadMyUrls(currentPage);
+          showAlert('success', `${data.deleted} URL${data.deleted !== 1 ? 's' : ''} deleted successfully.`);
+        } else {
+          showAlert('danger', data.message || 'Delete failed. Please try again.');
+        }
+      } catch (e) {
+        showAlert('danger', 'Network error. Please try again.');
+      }
+    });
+
+    // Select all checkbox
+    document.getElementById('select-all').addEventListener('change', function () {
+      document.querySelectorAll('.row-checkbox').forEach(cb => {
+        cb.checked = this.checked;
+        const id = parseInt(cb.dataset.id);
+        this.checked ? selectedIds.add(id) : selectedIds.delete(id);
+      });
+      updateSelectionUI();
+    });
+  });
+
+  async function loadMyUrls(page) {
+    currentPage = page;
+    // Clear selection on every page load so IDs from a previous page
+    // cannot silently accumulate.
+    selectedIds.clear();
+    updateSelectionUI();
+    // Reset the select-all checkbox so it doesn't appear checked on the new page
+    document.getElementById('select-all').checked = false;
+    document.getElementById('table-loading').classList.remove('d-none');
+    document.getElementById('table-wrapper').classList.add('d-none');
+    document.getElementById('table-empty').classList.add('d-none');
+
+    try {
+      const res = await apiFetch(`/api/urls/my?page=${page}`);
+      if (res.status === 401) {
+        window.location.replace('/login?error=' +
+          encodeURIComponent('Session expired. Please log in again.'));
+        return;
+      }
+      const data = await res.json();
+      document.getElementById('table-loading').classList.add('d-none');
+
+      if (!data.data || data.data.length === 0) {
+        document.getElementById('table-empty').classList.remove('d-none');
+        return;
+      }
+
+      renderTable(data.data);
+      renderPagination(document.getElementById('pagination-container'), data, loadMyUrls);
+      document.getElementById('table-wrapper').classList.remove('d-none');
+    } catch (e) {
+      document.getElementById('table-loading').innerHTML =
+        '<div class="alert alert-danger">Failed to load your URLs. Please refresh.</div>';
+    }
+  }
+
+  function renderTable(urls) {
+    const now = Date.now();
+    const tbody = document.getElementById('url-tbody');
+    tbody.innerHTML = urls.map(url => {
+      const shortUrl = `${window.location.origin}/s/${escapeHtml(url.shortKey)}`;
+      const isPrivate = url.isPrivate === true;
+      const isExpired = url.expiresAt && new Date(url.expiresAt).getTime() < now;
+      let expiryCell;
+      if (isExpired) {
+        expiryCell = `<span class="badge bg-danger">Expired</span>`;
+      } else if (url.expiresAt) {
+        expiryCell = `<span style="white-space:nowrap;font-size:0.8rem;">${formatDate(url.expiresAt)}</span>`;
+      } else {
+        expiryCell = `<span class="badge bg-success">Never</span>`;
+      }
+      return `<tr ${isExpired ? 'class="table-secondary" title="This link has expired and no longer redirects"' : ''}>
+        <td>
+          <input type="checkbox" class="form-check-input row-checkbox"
+                 data-id="${url.id}" ${selectedIds.has(url.id) ? 'checked' : ''}>
+        </td>
+        <td>
+          <a href="${shortUrl}" class="url-short-link${isExpired ? ' text-muted text-decoration-line-through' : ''}"
+             target="_blank">${escapeHtml(url.shortKey)}</a>
+          <button class="btn-copy ms-1"
+                  data-url="${shortUrl}"
+                  onclick="copyToClipboard(this.dataset.url, this)">Copy</button>
+        </td>
+        <td>
+          <a href="${escapeHtml(url.originalUrl)}" class="url-original" target="_blank"
+             title="${escapeHtml(url.originalUrl)}">${escapeHtml(truncate(url.originalUrl))}</a>
+        </td>
+        <td>
+          ${isPrivate
+            ? '<span class="badge bg-secondary">Private</span>'
+            : '<span class="badge bg-success">Public</span>'}
+        </td>
+        <td>${url.clickCount ?? 0}</td>
+        <td style="white-space:nowrap;font-size:0.8rem;">${formatDate(url.createdAt)}</td>
+        <td>${expiryCell}</td>
+      </tr>`;
+    }).join('');
+
+    // Wire up row checkboxes
+    document.querySelectorAll('.row-checkbox').forEach(cb => {
+      cb.addEventListener('change', function () {
+        const id = parseInt(this.dataset.id);
+        this.checked ? selectedIds.add(id) : selectedIds.delete(id);
+        updateSelectAll();
+        updateSelectionUI();
+      });
+    });
+  }
+
+  function updateSelectionUI() {
+    const count = selectedIds.size;
+    document.getElementById('delete-btn').disabled = count === 0;
+    document.getElementById('selection-count').textContent =
+      count > 0 ? `${count} selected` : '';
+  }
+
+  function updateSelectAll() {
+    const allCbs = document.querySelectorAll('.row-checkbox');
+    const allChecked = allCbs.length > 0 && [...allCbs].every(cb => cb.checked);
+    document.getElementById('select-all').checked = allChecked;
+  }
+
+  function showAlert(type, msg) {
+    document.getElementById('alerts').innerHTML =
+      `<div class="alert alert-${type} alert-dismissible fade show" role="alert">
+        ${escapeHtml(msg)}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+      </div>`;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+})();
+</script>
+</body>
+</html>

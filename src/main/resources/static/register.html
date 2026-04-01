@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Register | urlshortener</title>
+  <link rel="stylesheet" href="/webjars/bootstrap/5.3.3/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+
+<!-- ===== Navbar ===== -->
+<nav class="navbar navbar-expand-md fixed-top">
+  <div class="container">
+    <a class="navbar-brand" href="/">url<span>shortener</span></a>
+    <div class="collapse navbar-collapse">
+      <ul class="navbar-nav ms-auto" id="nav-links-right"></ul>
+    </div>
+  </div>
+</nav>
+
+<!-- ===== Auth Form ===== -->
+<div class="auth-wrapper">
+  <div class="auth-card">
+
+    <div class="auth-header">
+      <div class="auth-logo">
+        <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/>
+          <path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/>
+        </svg>
+      </div>
+      <h1 class="auth-title">Create an account</h1>
+      <p class="auth-sub">Track your links and manage them in one place</p>
+    </div>
+
+    <div id="alerts"></div>
+
+    <div class="card">
+      <div class="card-body">
+        <!-- Registration uses fetch() — no native form POST -->
+        <form id="register-form" novalidate>
+
+          <div class="mb-3">
+            <label for="name" class="form-label">Full name</label>
+            <input type="text" class="form-control" id="name"
+                   placeholder="John Doe" autocomplete="name">
+            <div class="field-error d-none" id="err-name"></div>
+          </div>
+
+          <div class="mb-3">
+            <label for="email" class="form-label">Email address</label>
+            <input type="email" class="form-control" id="email"
+                   placeholder="you@example.com" autocomplete="email">
+            <div class="field-error d-none" id="err-email"></div>
+          </div>
+
+          <div class="mb-4">
+            <label for="password" class="form-label">Password</label>
+            <input type="password" class="form-control" id="password"
+                   placeholder="Choose a strong password" autocomplete="new-password">
+            <div class="field-error d-none" id="err-password"></div>
+          </div>
+
+          <div class="d-grid">
+            <button type="submit" class="btn btn-primary" id="submit-btn">
+              <span id="submit-text">Create account</span>
+              <span id="submit-spinner" class="spinner-border spinner-border-sm d-none ms-1"></span>
+            </button>
+          </div>
+        </form>
+
+        <hr style="margin:1.25rem 0;">
+        <p class="text-center mb-0" style="font-size:0.875rem;">
+          Already have an account?
+          <a href="/login" style="color:var(--brand-primary);font-weight:600;">Log in</a>
+        </p>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script src="/webjars/bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
+<script src="/js/common.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+  showFlashMessages();
+  const user = await initNavbar();
+  if (user && user.authenticated) {
+    window.location.replace('/');
+    return;
+  }
+
+  document.getElementById('register-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    clearErrors();
+
+    const name     = document.getElementById('name').value.trim();
+    const email    = document.getElementById('email').value.trim();
+    const password = document.getElementById('password').value;
+
+    // Basic client-side check before hitting the API
+    let hasError = false;
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+    if (!name)                        { showFieldError('name',     'Name is required');                       hasError = true; }
+    if (!email)                       { showFieldError('email',    'Email is required');                       hasError = true; }
+    else if (!emailRegex.test(email)) { showFieldError('email',    'Please enter a valid email address');      hasError = true; }
+    if (!password) { showFieldError('password', 'Password is required'); hasError = true; }
+    else if (password.length < 8) { showFieldError('password', 'Password must be at least 8 characters'); hasError = true; }
+    if (hasError) return;
+
+    setSubmitting(true);
+
+    try {
+      const res = await apiFetch('/api/auth/register', {
+        method: 'POST',
+        body: JSON.stringify({ name, email, password })
+      });
+      const data = await res.json();
+
+      if (res.ok && data.success) {
+        // Success — redirect to login with a success flash message
+        window.location.href = '/login?success=' +
+          encodeURIComponent('Account created! Please log in.');
+      } else if (data.errors) {
+        Object.entries(data.errors).forEach(([field, msg]) => showFieldError(field, msg));
+      } else {
+        showAlert('danger', data.message || 'Registration failed. Please try again.');
+      }
+    } catch (err) {
+      showAlert('danger', 'Network error. Please check your connection and try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  });
+
+  function clearErrors() {
+    document.querySelectorAll('.field-error').forEach(el => {
+      el.classList.add('d-none'); el.textContent = '';
+    });
+    document.querySelectorAll('.form-control').forEach(el => el.classList.remove('is-invalid'));
+  }
+
+  function showFieldError(field, msg) {
+    const errEl = document.getElementById(`err-${field}`);
+    const input = document.getElementById(field);
+    if (errEl) { errEl.textContent = msg; errEl.classList.remove('d-none'); }
+    if (input)  input.classList.add('is-invalid');
+  }
+
+  function showAlert(type, msg) {
+    document.getElementById('alerts').innerHTML =
+      `<div class="alert alert-${type} alert-dismissible fade show" role="alert">
+        ${escapeHtml(msg)}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+      </div>`;
+  }
+
+  function setSubmitting(on) {
+    document.getElementById('submit-btn').disabled = on;
+    document.getElementById('submit-text').textContent = on ? 'Creating…' : 'Create account';
+    document.getElementById('submit-spinner').classList.toggle('d-none', !on);
+  }
+});
+</script>
+</body>
+</html>
